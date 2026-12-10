@@ -137,3 +137,31 @@ class UniqueEventCodeTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 Event.objects.create(**fields)
+                
+class ListEventsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        Event.objects.create(
+            code="UP-1",
+            name="Upcoming Show",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=2),
+            ticket_price="50.00",
+            seats_available=10,
+        )
+        Event.objects.create(
+            code="PAST-1",
+            name="Old Show",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() - timedelta(days=7),
+            ticket_price="50.00",
+            seats_available=10,
+        )
+
+    def test_list_returns_only_upcoming_events(self):
+        response = self.client.get("/api/events")
+        self.assertEqual(response.status_code, 200)
+        codes = [event["code"] for event in response.data]
+        self.assertEqual(codes, ["UP-1"])

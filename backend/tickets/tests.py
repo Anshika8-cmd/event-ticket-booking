@@ -303,3 +303,50 @@ class UpdateDeleteEventTests(TestCase):
         response = self.client.delete(self.url)
         self.assertEqual(response.status_code, 401)
         self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+        
+class BookTicketCountTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.client.force_authenticate(self.user)
+        self.event = Event.objects.create(
+            code="BOOK-1",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=10,
+        )
+        self.url = f"/api/events/{self.event.id}/book"
+
+    def assert_rejected(self, body):
+        response = self.client.post(self.url, body, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 10)
+
+    def test_zero_tickets_rejected(self):
+        self.assert_rejected({"tickets": 0})
+
+    def test_negative_tickets_rejected(self):
+        self.assert_rejected({"tickets": -3})
+
+    def test_fractional_tickets_rejected(self):
+        self.assert_rejected({"tickets": 1.5})
+
+    def test_text_tickets_rejected(self):
+        self.assert_rejected({"tickets": "two"})
+
+    def test_missing_tickets_rejected(self):
+        self.assert_rejected({})
+
+    def test_more_tickets_than_seats_rejected(self):
+        self.assert_rejected({"tickets": 11})
+
+    def test_anonymous_gets_401(self):
+        self.client.force_authenticate(None)
+        response = self.client.post(self.url, {"tickets": 2}, format="json")
+        self.assertEqual(response.status_code, 401)

@@ -111,3 +111,33 @@ class MyBookingsView(generics.ListAPIView):
         return Booking.objects.filter(user=self.request.user).order_by(
             "-booked_at"
         )
+        
+class CancelBookingView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        booking = get_object_or_404(Booking, pk=pk)
+        if booking.user_id != request.user.id:
+            return Response(
+                {"detail": "You can only cancel your own bookings."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        with transaction.atomic():
+            booking = Booking.objects.select_for_update().get(pk=pk)
+            event = Event.objects.select_for_update().get(pk=booking.event_id)
+            if booking.status == "cancelled":
+                return Response(
+                    {"detail": "This booking is already cancelled."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if event.starts_at <= timezone.now():
+                return Response(
+                    {"detail": "This event has already started."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            booking.status = "cancelled"
+            booking.cancelled_at = timezone.now()
+            booking.save(update_fields=["status", "cancelled_at"])
+            event.seats_available += booking.tickets
+            event.save(update_fields=["seats_available"])
+        return Response(BookingSerializer(booking).data)

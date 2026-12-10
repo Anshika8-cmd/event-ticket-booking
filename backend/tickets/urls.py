@@ -4,6 +4,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .views import (
     AddSeatsView,
     BookEventView,
+    CancelBookingView,
     EventDetailView,
     EventListCreateView,
     EventSearchView,
@@ -20,4 +21,5 @@ urlpatterns = [
     path("events/<int:pk>/book", BookEventView.as_view()),
     path("events/<int:pk>/add-seats", AddSeatsView.as_view()),
     path("bookings/me", MyBookingsView.as_view()),
+    path("bookings/<int:pk>/cancel", CancelBookingView.as_view()),
 ]

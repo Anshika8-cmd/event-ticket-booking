@@ -3,6 +3,9 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 from datetime import timedelta
 from django.utils import timezone
+from django.db import IntegrityError, transaction
+
+from .models import Event
 
 User = get_user_model()
 
@@ -93,3 +96,44 @@ class CreateEventTests(TestCase):
             "/api/events", self.payload, format="json"
         )
         self.assertEqual(response.status_code, 401)
+        
+class UniqueEventCodeTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="admin", password="AdminPass123", is_staff=True
+        )
+        self.client.force_authenticate(self.admin)
+        self.payload = {
+            "code": "EVT-001",
+            "name": "Rock Night",
+            "venue": "City Arena",
+            "category": "concert",
+            "starts_at": (timezone.now() + timedelta(days=7)).isoformat(),
+            "ticket_price": "199.50",
+            "seats_available": 100,
+        }
+
+    def test_duplicate_code_returns_400_naming_code(self):
+        self.client.post("/api/events", self.payload, format="json")
+        response = self.client.post(
+            "/api/events", self.payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("code", response.data)
+        self.assertEqual(Event.objects.filter(code="EVT-001").count(), 1)
+
+    def test_database_rejects_duplicate_code(self):
+        fields = {
+            "code": "EVT-002",
+            "name": "Jazz Night",
+            "venue": "City Hall",
+            "category": "concert",
+            "starts_at": timezone.now() + timedelta(days=3),
+            "ticket_price": "100.00",
+            "seats_available": 50,
+        }
+        Event.objects.create(**fields)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Event.objects.create(**fields)

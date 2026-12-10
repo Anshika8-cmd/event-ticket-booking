@@ -675,3 +675,17 @@ class CancelBookingTests(TestCase):
     def test_anonymous_gets_401(self):
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 401)
+        
+class RegisterPasswordRuleTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_short_password_rejected(self):
+        response = self.client.post(
+            "/api/auth/register",
+            {"username": "newuser", "email": "n@example.com", "password": "123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("password", response.data)
+        self.assertFalse(User.objects.filter(username="newuser").exists())

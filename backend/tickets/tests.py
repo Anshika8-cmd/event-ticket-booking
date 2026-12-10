@@ -377,3 +377,61 @@ class BookPastEventTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.event.refresh_from_db()
         self.assertEqual(self.event.seats_available, 10)
+        
+class BookSeatDecrementTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.client.force_authenticate(self.user)
+
+    def make_event(self, seats, days=7):
+        return Event.objects.create(
+            code=f"SEAT-{Event.objects.count()}",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=days),
+            ticket_price="199.50",
+            seats_available=seats,
+        )
+
+    def book(self, event, tickets):
+        return self.client.post(
+            f"/api/events/{event.id}/book", {"tickets": tickets}, format="json"
+        )
+
+    def test_booking_two_tickets_reduces_seats_to_eight(self):
+        event = self.make_event(10)
+        response = self.book(event, 2)
+        self.assertEqual(response.status_code, 201)
+        event.refresh_from_db()
+        self.assertEqual(event.seats_available, 8)
+
+    def test_booking_all_remaining_seats_leaves_zero(self):
+        event = self.make_event(10)
+        response = self.book(event, 10)
+        self.assertEqual(response.status_code, 201)
+        event.refresh_from_db()
+        self.assertEqual(event.seats_available, 0)
+
+    def test_event_starting_tomorrow_can_be_booked(self):
+        event = self.make_event(5, days=1)
+        response = self.book(event, 1)
+        self.assertEqual(response.status_code, 201)
+        event.refresh_from_db()
+        self.assertEqual(event.seats_available, 4)
+
+    def test_second_user_cannot_take_the_last_seat(self):
+        event = self.make_event(1)
+        self.assertEqual(self.book(event, 1).status_code, 201)
+
+        other = User.objects.create_user(
+            username="buyer2", password="BuyerPass123"
+        )
+        self.client.force_authenticate(other)
+        response = self.book(event, 1)
+        self.assertEqual(response.status_code, 400)
+        event.refresh_from_db()
+        self.assertEqual(event.seats_available, 0)

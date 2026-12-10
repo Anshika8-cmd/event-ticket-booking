@@ -1,16 +1,18 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Event
+from .models import Booking, Event
 from .serializers import (
     BookingRequestSerializer,
+    BookingSerializer,
     EventSerializer,
     RegisterSerializer,
 )
-from django.db import transaction
+
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
@@ -29,7 +31,8 @@ class EventListCreateView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             return [permissions.IsAdminUser()]
         return [permissions.AllowAny()]
-    
+
+
 class EventSearchView(generics.ListAPIView):
     serializer_class = EventSerializer
     permission_classes = [permissions.AllowAny]
@@ -54,12 +57,14 @@ class EventSearchView(generics.ListAPIView):
             queryset = queryset.filter(ticket_price__lte=params["max_price"])
 
         return queryset
-    
+
+
 class EventDetailView(generics.UpdateAPIView, generics.DestroyAPIView):
     queryset = Event.objects.all()
     serializer_class = EventSerializer
     permission_classes = [permissions.IsAdminUser]
-    
+
+
 class BookEventView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -74,7 +79,12 @@ class BookEventView(APIView):
             tickets = serializer.validated_data["tickets"]
             event.seats_available -= tickets
             event.save(update_fields=["seats_available"])
+            booking = Booking.objects.create(
+                user=request.user,
+                event=event,
+                tickets=tickets,
+                total_price=event.ticket_price * tickets,
+            )
         return Response(
-            {"tickets": tickets, "seats_available": event.seats_available},
-            status=status.HTTP_201_CREATED,
+            BookingSerializer(booking).data, status=status.HTTP_201_CREATED
         )

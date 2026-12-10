@@ -689,3 +689,32 @@ class RegisterPasswordRuleTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("password", response.data)
         self.assertFalse(User.objects.filter(username="newuser").exists())
+        
+class EdgeCaseTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_duplicate_username_rejected(self):
+        User.objects.create_user(username="taken", password="StrongPass123")
+        response = self.client.post(
+            "/api/auth/register",
+            {"username": "taken", "email": "t@example.com", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("username", response.data)
+
+    def test_missing_password_rejected(self):
+        response = self.client.post(
+            "/api/auth/register",
+            {"username": "nopass", "email": "n@example.com"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("password", response.data)
+
+    def test_cancel_unknown_booking_returns_404(self):
+        user = User.objects.create_user(username="u", password="StrongPass123")
+        self.client.force_authenticate(user)
+        response = self.client.post("/api/bookings/99999/cancel")
+        self.assertEqual(response.status_code, 404)

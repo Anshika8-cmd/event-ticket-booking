@@ -214,4 +214,92 @@ class SearchEventsTests(TestCase):
     def test_filters_combined(self):
         params = {"name": "rock", "category": "concert", "max_price": "100"}
         self.assertEqual(self.search(params), ["A"])
-    
+
+class UpdateDeleteEventTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="admin", password="AdminPass123", is_staff=True
+        )
+        self.user = User.objects.create_user(
+            username="normal", password="UserPass123"
+        )
+        self.event = self.make("EVT-1", "Rock Night")
+        self.other = self.make("EVT-2", "Jazz Night")
+        self.url = f"/api/events/{self.event.id}"
+
+    def make(self, code, name):
+        return Event.objects.create(
+            code=code,
+            name=name,
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=100,
+        )
+
+    def payload(self, **overrides):
+        data = {
+            "code": "EVT-1",
+            "name": "Rock Night",
+            "venue": "City Arena",
+            "category": "concert",
+            "starts_at": (timezone.now() + timedelta(days=7)).isoformat(),
+            "ticket_price": "199.50",
+            "seats_available": 100,
+        }
+        data.update(overrides)
+        return data
+
+    def test_admin_can_update_event(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.put(
+            self.url, self.payload(name="Rock Night Reloaded"), format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.name, "Rock Night Reloaded")
+
+    def test_update_keeping_same_code_is_allowed(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.put(
+            self.url, self.payload(venue="New Venue"), format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_update_to_another_events_code_returns_400(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.put(
+            self.url, self.payload(code="EVT-2"), format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("code", response.data)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.code, "EVT-1")
+
+    def test_normal_user_cannot_update(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.put(self.url, self.payload(), format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_cannot_update(self):
+        response = self.client.put(self.url, self.payload(), format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_admin_can_delete_event(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Event.objects.filter(id=self.event.id).exists())
+
+    def test_normal_user_cannot_delete(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())
+
+    def test_anonymous_cannot_delete(self):
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(Event.objects.filter(id=self.event.id).exists())

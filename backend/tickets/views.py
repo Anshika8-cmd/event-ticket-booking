@@ -10,6 +10,7 @@ from .serializers import (
     EventSerializer,
     RegisterSerializer,
 )
+from django.db import transaction
 
 class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
@@ -63,9 +64,17 @@ class BookEventView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, pk):
-        event = get_object_or_404(Event, pk=pk)
-        serializer = BookingRequestSerializer(
-            data=request.data, context={"event": event}
+        get_object_or_404(Event, pk=pk)
+        with transaction.atomic():
+            event = Event.objects.select_for_update().get(pk=pk)
+            serializer = BookingRequestSerializer(
+                data=request.data, context={"event": event}
+            )
+            serializer.is_valid(raise_exception=True)
+            tickets = serializer.validated_data["tickets"]
+            event.seats_available -= tickets
+            event.save(update_fields=["seats_available"])
+        return Response(
+            {"tickets": tickets, "seats_available": event.seats_available},
+            status=status.HTTP_201_CREATED,
         )
-        serializer.is_valid(raise_exception=True)
-        return Response(serializer.validated_data, status=status.HTTP_201_CREATED)

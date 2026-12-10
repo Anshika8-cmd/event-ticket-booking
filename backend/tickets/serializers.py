@@ -61,3 +61,6 @@ class BookingSerializer(serializers.ModelSerializer):
             "status",
             "cancelled_at",
         ]
+        
+class AddSeatsSerializer(serializers.Serializer):
+    seats = serializers.IntegerField(min_value=1)

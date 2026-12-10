@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from .models import Booking, Event
 from .serializers import (
+    AddSeatsSerializer,
     BookingRequestSerializer,
     BookingSerializer,
     EventSerializer,
@@ -88,3 +89,16 @@ class BookEventView(APIView):
         return Response(
             BookingSerializer(booking).data, status=status.HTTP_201_CREATED
         )
+        
+class AddSeatsView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def post(self, request, pk):
+        get_object_or_404(Event, pk=pk)
+        serializer = AddSeatsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            event = Event.objects.select_for_update().get(pk=pk)
+            event.seats_available += serializer.validated_data["seats"]
+            event.save(update_fields=["seats_available"])
+        return Response(EventSerializer(event).data)

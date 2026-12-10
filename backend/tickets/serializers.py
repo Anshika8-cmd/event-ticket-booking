@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from .models import Event
+from django.utils import timezone
 
 User = get_user_model()
 
@@ -39,3 +40,18 @@ class BookingRequestSerializer(serializers.Serializer):
         if value > event.seats_available:
             raise serializers.ValidationError("Not enough seats available.")
         return value
+    
+class BookingRequestSerializer(serializers.Serializer):
+    tickets = serializers.IntegerField(min_value=1)
+
+    def validate_tickets(self, value):
+        event = self.context["event"]
+        if value > event.seats_available:
+            raise serializers.ValidationError("Not enough seats available.")
+        return value
+
+    def validate(self, attrs):
+        event = self.context["event"]
+        if event.starts_at <= timezone.now():
+            raise serializers.ValidationError("This event has already started.")
+        return attrs

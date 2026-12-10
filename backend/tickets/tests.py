@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.db import IntegrityError, transaction
 
 from .models import Event
+from decimal import Decimal
 
 User = get_user_model()
 
@@ -435,3 +436,62 @@ class BookSeatDecrementTests(TestCase):
         self.assertEqual(response.status_code, 400)
         event.refresh_from_db()
         self.assertEqual(event.seats_available, 0)
+        
+class BookingRecordTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.client.force_authenticate(self.user)
+        self.event = Event.objects.create(
+            code="REC-1",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=10,
+        )
+        self.url = f"/api/events/{self.event.id}/book"
+
+    def test_successful_booking_creates_confirmed_row(self):
+        from .models import Booking
+
+        response = self.client.post(self.url, {"tickets": 2}, format="json")
+        self.assertEqual(response.status_code, 201)
+        booking = Booking.objects.get()
+        self.assertEqual(booking.user, self.user)
+        self.assertEqual(booking.event, self.event)
+        self.assertEqual(booking.tickets, 2)
+        self.assertEqual(booking.status, "confirmed")
+        self.assertIsNotNone(booking.booked_at)
+        self.assertIsNone(booking.cancelled_at)
+
+    def test_total_price_is_exact(self):
+        from .models import Booking
+
+        response = self.client.post(self.url, {"tickets": 3}, format="json")
+        self.assertEqual(response.status_code, 201)
+        booking = Booking.objects.get()
+        self.assertEqual(booking.total_price, Decimal("598.50"))
+        self.assertEqual(response.data["total_price"], "598.50")
+
+    def test_price_change_keeps_old_booking_total(self):
+        from .models import Booking
+
+        self.client.post(self.url, {"tickets": 3}, format="json")
+        self.event.ticket_price = Decimal("250.00")
+        self.event.save(update_fields=["ticket_price"])
+        booking = Booking.objects.get()
+        booking.refresh_from_db()
+        self.assertEqual(booking.total_price, Decimal("598.50"))
+
+    def test_rejected_booking_creates_no_row(self):
+        from .models import Booking
+
+        self.event.starts_at = timezone.now() - timedelta(hours=1)
+        self.event.save(update_fields=["starts_at"])
+        response = self.client.post(self.url, {"tickets": 1}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Booking.objects.count(), 0)

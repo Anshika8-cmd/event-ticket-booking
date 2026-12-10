@@ -102,3 +102,12 @@ class AddSeatsView(APIView):
             event.seats_available += serializer.validated_data["seats"]
             event.save(update_fields=["seats_available"])
         return Response(EventSerializer(event).data)
+    
+class MyBookingsView(generics.ListAPIView):
+    serializer_class = BookingSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Booking.objects.filter(user=self.request.user).order_by(
+            "-booked_at"
+        )

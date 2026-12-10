@@ -165,3 +165,52 @@ class ListEventsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         codes = [event["code"] for event in response.data]
         self.assertEqual(codes, ["UP-1"])
+        
+class SearchEventsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        now = timezone.now()
+        self.make("A", "Rock Night", "City Arena", "concert", now + timedelta(days=2), "50.00")
+        self.make("B", "Tech Summit", "Expo Centre", "conference", now + timedelta(days=10), "200.00")
+        self.make("C", "Rock Legends", "Expo Centre", "concert", now + timedelta(days=20), "120.00")
+
+    def make(self, code, name, venue, category, starts_at, price):
+        return Event.objects.create(
+            code=code,
+            name=name,
+            venue=venue,
+            category=category,
+            starts_at=starts_at,
+            ticket_price=price,
+            seats_available=10,
+        )
+
+    def search(self, params):
+        response = self.client.get("/api/events/search", params)
+        self.assertEqual(response.status_code, 200)
+        return sorted(event["code"] for event in response.data)
+
+    def test_filter_by_name(self):
+        self.assertEqual(self.search({"name": "rock"}), ["A", "C"])
+
+    def test_filter_by_venue(self):
+        self.assertEqual(self.search({"venue": "expo"}), ["B", "C"])
+
+    def test_filter_by_category(self):
+        self.assertEqual(self.search({"category": "conference"}), ["B"])
+
+    def test_filter_by_date_range(self):
+        today = timezone.now().date()
+        params = {
+            "date_from": (today + timedelta(days=5)).isoformat(),
+            "date_to": (today + timedelta(days=15)).isoformat(),
+        }
+        self.assertEqual(self.search(params), ["B"])
+
+    def test_filter_by_price_range(self):
+        params = {"min_price": "100", "max_price": "150"}
+        self.assertEqual(self.search(params), ["C"])
+
+    def test_filters_combined(self):
+        params = {"name": "rock", "category": "concert", "max_price": "100"}
+        self.assertEqual(self.search(params), ["A"])

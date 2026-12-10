@@ -30,3 +30,12 @@ class EventSerializer(serializers.ModelSerializer):
             "ticket_price",
             "seats_available",
         ]
+        
+class BookingRequestSerializer(serializers.Serializer):
+    tickets = serializers.IntegerField(min_value=1)
+
+    def validate_tickets(self, value):
+        event = self.context["event"]
+        if value > event.seats_available:
+            raise serializers.ValidationError("Not enough seats available.")
+        return value

@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .views import (
+    BookEventView,
     EventDetailView,
     EventListCreateView,
     EventSearchView,
@@ -14,4 +15,5 @@ urlpatterns = [
     path("events", EventListCreateView.as_view()),
     path("events/search", EventSearchView.as_view()),
     path("events/<int:pk>", EventDetailView.as_view()),
+    path("events/<int:pk>/book", BookEventView.as_view()),
 ]

@@ -495,3 +495,62 @@ class BookingRecordTests(TestCase):
         response = self.client.post(self.url, {"tickets": 1}, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Booking.objects.count(), 0)
+        
+class AddSeatsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username="admin", password="AdminPass123", is_staff=True
+        )
+        self.user = User.objects.create_user(
+            username="normal", password="UserPass123"
+        )
+        self.event = Event.objects.create(
+            code="ADD-1",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=100,
+        )
+        self.url = f"/api/events/{self.event.id}/add-seats"
+
+    def test_admin_adds_seats(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.url, {"seats": 50}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 150)
+
+    def test_normal_user_gets_403(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url, {"seats": 50}, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 100)
+
+    def test_anonymous_gets_401(self):
+        response = self.client.post(self.url, {"seats": 50}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+    def test_zero_seats_rejected(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.url, {"seats": 0}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 100)
+
+    def test_negative_seats_rejected(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.url, {"seats": -5}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 100)
+
+    def test_text_seats_rejected(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(self.url, {"seats": "lots"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 100)

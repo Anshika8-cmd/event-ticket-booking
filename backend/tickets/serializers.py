@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from .models import Event
+
 User = get_user_model()
 
 
@@ -13,3 +15,18 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
+
+
+class EventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Event
+        fields = [
+            "id",
+            "code",
+            "name",
+            "venue",
+            "category",
+            "starts_at",
+            "ticket_price",
+            "seats_available",
+        ]

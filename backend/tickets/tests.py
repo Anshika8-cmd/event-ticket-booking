@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 
 from .models import Event
 from decimal import Decimal
+from .models import Booking, Event
 
 User = get_user_model()
 
@@ -554,3 +555,53 @@ class AddSeatsTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.event.refresh_from_db()
         self.assertEqual(self.event.seats_available, 100)
+        
+class MyBookingsTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.other = User.objects.create_user(
+            username="buyer2", password="BuyerPass123"
+        )
+        self.event = Event.objects.create(
+            code="MINE-1",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=10,
+        )
+        self.mine = Booking.objects.create(
+            user=self.user,
+            event=self.event,
+            tickets=2,
+            total_price=Decimal("399.00"),
+        )
+        Booking.objects.create(
+            user=self.other,
+            event=self.event,
+            tickets=1,
+            total_price=Decimal("199.50"),
+        )
+
+    def test_returns_only_my_bookings(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get("/api/bookings/me")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([b["id"] for b in response.data], [self.mine.id])
+
+    def test_user_without_bookings_gets_empty_list(self):
+        third = User.objects.create_user(
+            username="buyer3", password="BuyerPass123"
+        )
+        self.client.force_authenticate(third)
+        response = self.client.get("/api/bookings/me")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, [])
+
+    def test_no_token_gets_401(self):
+        response = self.client.get("/api/bookings/me")
+        self.assertEqual(response.status_code, 401)

@@ -28,3 +28,27 @@ class RegisterTests(TestCase):
         user = User.objects.get(username="anshika")
         self.assertNotEqual(user.password, "StrongPass123")
         self.assertTrue(user.check_password("StrongPass123"))
+        
+class LoginTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        User.objects.create_user(
+            username="anshika", password="StrongPass123"
+        )
+
+    def test_right_password_returns_token(self):
+        response = self.client.post(
+            "/api/auth/login",
+            {"username": "anshika", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+
+    def test_wrong_password_returns_401(self):
+        response = self.client.post(
+            "/api/auth/login",
+            {"username": "anshika", "password": "WrongPass"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)

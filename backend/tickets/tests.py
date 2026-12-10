@@ -605,3 +605,73 @@ class MyBookingsTests(TestCase):
     def test_no_token_gets_401(self):
         response = self.client.get("/api/bookings/me")
         self.assertEqual(response.status_code, 401)
+        
+        
+class CancelBookingTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.other = User.objects.create_user(
+            username="buyer2", password="BuyerPass123"
+        )
+        self.event = Event.objects.create(
+            code="CAN-1",
+            name="Rock Night",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() + timedelta(days=7),
+            ticket_price="199.50",
+            seats_available=8,
+        )
+        self.booking = Booking.objects.create(
+            user=self.user,
+            event=self.event,
+            tickets=2,
+            total_price=Decimal("399.00"),
+        )
+        self.url = f"/api/bookings/{self.booking.id}/cancel"
+
+    def test_owner_cancels_and_seats_return(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.booking.refresh_from_db()
+        self.event.refresh_from_db()
+        self.assertEqual(self.booking.status, "cancelled")
+        self.assertIsNotNone(self.booking.cancelled_at)
+        self.assertEqual(self.event.seats_available, 10)
+
+    def test_other_user_gets_403(self):
+        self.client.force_authenticate(self.other)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 403)
+        self.booking.refresh_from_db()
+        self.event.refresh_from_db()
+        self.assertEqual(self.booking.status, "confirmed")
+        self.assertEqual(self.event.seats_available, 8)
+
+    def test_cannot_cancel_after_event_started(self):
+        self.event.starts_at = timezone.now() - timedelta(hours=1)
+        self.event.save(update_fields=["starts_at"])
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 400)
+        self.booking.refresh_from_db()
+        self.event.refresh_from_db()
+        self.assertEqual(self.booking.status, "confirmed")
+        self.assertEqual(self.event.seats_available, 8)
+
+    def test_cancelling_twice_returns_seats_only_once(self):
+        self.client.force_authenticate(self.user)
+        first = self.client.post(self.url)
+        self.assertEqual(first.status_code, 200)
+        second = self.client.post(self.url)
+        self.assertEqual(second.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 10)
+
+    def test_anonymous_gets_401(self):
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 401)

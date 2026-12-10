@@ -22,3 +22,28 @@ class EventListCreateView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             return [permissions.IsAdminUser()]
         return [permissions.AllowAny()]
+    
+class EventSearchView(generics.ListAPIView):
+    serializer_class = EventSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        params = self.request.query_params
+        queryset = Event.objects.all().order_by("starts_at")
+
+        if params.get("name"):
+            queryset = queryset.filter(name__icontains=params["name"])
+        if params.get("venue"):
+            queryset = queryset.filter(venue__icontains=params["venue"])
+        if params.get("category"):
+            queryset = queryset.filter(category=params["category"])
+        if params.get("date_from"):
+            queryset = queryset.filter(starts_at__date__gte=params["date_from"])
+        if params.get("date_to"):
+            queryset = queryset.filter(starts_at__date__lte=params["date_to"])
+        if params.get("min_price"):
+            queryset = queryset.filter(ticket_price__gte=params["min_price"])
+        if params.get("max_price"):
+            queryset = queryset.filter(ticket_price__lte=params["max_price"])
+
+        return queryset

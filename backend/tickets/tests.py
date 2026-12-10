@@ -214,3 +214,4 @@ class SearchEventsTests(TestCase):
     def test_filters_combined(self):
         params = {"name": "rock", "category": "concert", "max_price": "100"}
         self.assertEqual(self.search(params), ["A"])
+    

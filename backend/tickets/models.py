@@ -9,7 +9,7 @@ class Event(models.Model):
         ("theatre", "Theatre"),
     ]
 
-    code = models.CharField(max_length=50)
+    code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=200)
     venue = models.CharField(max_length=200)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)

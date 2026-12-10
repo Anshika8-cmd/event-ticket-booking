@@ -350,3 +350,30 @@ class BookTicketCountTests(TestCase):
         self.client.force_authenticate(None)
         response = self.client.post(self.url, {"tickets": 2}, format="json")
         self.assertEqual(response.status_code, 401)
+        
+class BookPastEventTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="buyer", password="BuyerPass123"
+        )
+        self.client.force_authenticate(self.user)
+        self.event = Event.objects.create(
+            code="PAST-BOOK",
+            name="Yesterday's Show",
+            venue="City Arena",
+            category="concert",
+            starts_at=timezone.now() - timedelta(hours=1),
+            ticket_price="199.50",
+            seats_available=10,
+        )
+
+    def test_event_that_already_started_cannot_be_booked(self):
+        response = self.client.post(
+            f"/api/events/{self.event.id}/book",
+            {"tickets": 1},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.seats_available, 10)

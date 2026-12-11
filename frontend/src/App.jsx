@@ -16,7 +16,7 @@ export default function App() {
 
   if (!loggedIn) {
     return (
-      <div className="min-h-screen bg-gray-100 p-4">
+      <div className="min-h-screen bg-violet-50 p-4">
         <AuthForm onLoggedIn={() => setLoggedIn(true)} />
       </div>
     );
@@ -24,37 +24,41 @@ export default function App() {
 
   function tabClass(name) {
     return view === name
-      ? "rounded bg-teal-600 px-3 py-1 text-white"
-      : "rounded px-3 py-1 text-gray-700 hover:bg-gray-100";
+      ? "rounded-full bg-linear-to-r from-violet-600 to-pink-500 px-4 py-1.5 font-medium text-white shadow"
+      : "rounded-full px-4 py-1.5 text-violet-900/70 hover:bg-violet-100";
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="flex items-center justify-between bg-white px-6 py-3 shadow">
-        <div className="flex items-center gap-6">
-          <span className="text-lg font-semibold text-teal-700">
-            Event Tickets
-          </span>
-          <nav className="flex gap-2 text-sm">
-            <button onClick={() => setView("events")} className={tabClass("events")}>
-              Events
+    <div className="min-h-screen bg-violet-50">
+      <header className="sticky top-0 z-10 border-b border-violet-100 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-3">
+          <div className="flex items-center gap-6">
+            <span className="bg-linear-to-r from-violet-600 to-pink-500 bg-clip-text text-xl font-extrabold text-transparent">
+              🎟️ Event Tickets
+            </span>
+            <nav className="flex gap-1 text-sm">
+              <button onClick={() => setView("events")} className={tabClass("events")}>
+                Events
+              </button>
+              <button onClick={() => setView("bookings")} className={tabClass("bookings")}>
+                My bookings
+              </button>
+            </nav>
+          </div>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden text-violet-900/70 sm:inline">
+              Hi, {getUsername()} 👋
+            </span>
+            <button
+              onClick={handleLogout}
+              className="rounded-xl border border-violet-200 px-3 py-1.5 hover:bg-violet-50"
+            >
+              Log out
             </button>
-            <button onClick={() => setView("bookings")} className={tabClass("bookings")}>
-              My bookings
-            </button>
-          </nav>
-        </div>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="text-gray-600">Hi, {getUsername()}</span>
-          <button
-            onClick={handleLogout}
-            className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50"
-          >
-            Log out
-          </button>
+          </div>
         </div>
       </header>
-      <main className="p-6">
+      <main className="mx-auto max-w-3xl p-6">
         {view === "events" ? <EventList /> : <MyBookings />}
       </main>
     </div>

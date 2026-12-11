@@ -11,7 +11,7 @@ events = [
     ("SEED-002", "Tech Summit", "Expo Centre", "conference", 7, "1500.00", 300),
     ("SEED-003", "City Derby", "Main Stadium", "sports", 10, "250.50", 500),
     ("SEED-004", "Hamlet", "Grand Theatre", "theatre", 14, "799.00", 80),
-    ("SEED-005", "Sold Out Jazz", "Blue Hall", "concert", 5, "650.00", 0),
+    ("SEED-005", "Jazz-Night", "Blue Hall", "concert", 5, "650.00", 0),
     ("SEED-006", "Old Show", "City Arena", "concert", -10, "300.00", 50),
 ]
 

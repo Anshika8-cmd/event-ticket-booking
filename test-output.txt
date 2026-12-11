@@ -1,0 +1,17 @@
+﻿python : Creating test database for alias 'default'...
+At line:1 char:1
++ python manage.py test 2>&1 | Out-File -Encoding utf8 ..\test-output.t ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Creating test d...as 'default'...:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+..........................................................
+----------------------------------------------------------------------
+Ran 58 tests in 65.046s
+
+OK
+Destroying test database for alias 'default'...
+
+Found 58 test(s).
+System check identified no issues (0 silenced).

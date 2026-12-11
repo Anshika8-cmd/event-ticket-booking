@@ -1,5 +1,6 @@
 import { useState } from "react";
 import AuthForm from "./AuthForm";
+import EventList from "./EventList";
 import { clearSession, getToken, getUsername } from "./api";
 
 export default function App() {
@@ -35,7 +36,7 @@ export default function App() {
         </div>
       </header>
       <main className="p-6">
-        <p className="text-gray-600">Events will show up here next.</p>
+        <EventList />
       </main>
     </div>
   );

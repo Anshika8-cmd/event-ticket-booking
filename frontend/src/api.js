@@ -52,7 +52,9 @@ export function errorLines(err) {
   const lines = [];
   for (const [field, messages] of Object.entries(data)) {
     const list = Array.isArray(messages) ? messages : [messages];
-    list.forEach((m) => lines.push(`${field}: ${m}`));
+    list.forEach((m) =>
+      lines.push(field === "non_field_errors" ? m : `${field}: ${m}`)
+    );
   }
   return lines.length ? lines : ["Something went wrong."];
 }

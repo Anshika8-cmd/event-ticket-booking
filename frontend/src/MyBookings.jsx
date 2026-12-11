@@ -1,6 +1,35 @@
 import { useEffect, useState } from "react";
 import { api, errorLines } from "./api";
 
+const LOOK = {
+  concert: {
+    emoji: "🎸",
+    panel: "bg-linear-to-br from-violet-600 to-pink-500",
+  },
+  conference: {
+    emoji: "💡",
+    panel: "bg-linear-to-br from-emerald-600 to-lime-500",
+  },
+  sports: {
+    emoji: "⚽",
+    panel: "bg-linear-to-br from-orange-500 to-yellow-400",
+  },
+  theatre: {
+    emoji: "🎭",
+    panel: "bg-linear-to-br from-rose-600 to-red-400",
+  },
+};
+
+function formatDate(value) {
+  return new Date(value).toLocaleString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export default function MyBookings() {
   const [bookings, setBookings] = useState([]);
   const [events, setEvents] = useState({});
@@ -47,17 +76,24 @@ export default function MyBookings() {
     }
   }
 
-  if (loading) return <p className="text-gray-600">Loading bookings...</p>;
+  if (loading) return <p className="text-slate-600">Loading bookings...</p>;
   if (error) return <p className="text-red-700">{error}</p>;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="space-y-5">
+      <div className="rounded-3xl bg-linear-to-r from-violet-600 to-pink-500 p-8 text-white shadow-lg shadow-violet-300/50">
+        <h1 className="text-3xl font-extrabold">My bookings</h1>
+        <p className="mt-1 text-white/80">
+          Your tickets, all in one place. Cancel any time before the event starts.
+        </p>
+      </div>
+
       {message && (
         <p
           className={
             message.type === "ok"
-              ? "rounded bg-green-50 p-2 text-sm text-green-700"
-              : "rounded bg-red-50 p-2 text-sm text-red-700"
+              ? "rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700"
+              : "rounded-xl bg-red-50 p-3 text-sm text-red-700"
           }
         >
           {message.text}
@@ -65,61 +101,78 @@ export default function MyBookings() {
       )}
 
       {bookings.length === 0 && (
-        <p className="text-gray-600">You have no bookings yet.</p>
+        <div className="rounded-3xl bg-white p-8 text-center shadow-md shadow-violet-200/60">
+          <div className="text-4xl">🎟️</div>
+          <p className="mt-2 text-slate-600">You have no bookings yet.</p>
+        </div>
       )}
 
       {bookings.map((booking) => {
         const event = events[booking.event];
         const started = event && new Date(event.starts_at) <= new Date();
         const cancelled = booking.status === "cancelled";
+        const look = (event && LOOK[event.category]) || LOOK.concert;
 
         return (
-          <div key={booking.id} className="rounded-lg bg-white p-4 shadow">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-800">
-                  {event ? event.name : `Event #${booking.event}`}
-                </h2>
-                {event && (
-                  <p className="text-sm text-gray-600">
-                    {event.venue} · {new Date(event.starts_at).toLocaleString()}
-                  </p>
-                )}
-                <p className="text-sm text-gray-600">
-                  {booking.tickets} ticket(s) · Booked{" "}
-                  {new Date(booking.booked_at).toLocaleString()}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-lg font-semibold text-teal-700">
-                  ₹{booking.total_price}
-                </p>
-                <p
-                  className={
-                    cancelled
-                      ? "text-sm font-medium text-red-700"
-                      : "text-sm font-medium text-green-700"
-                  }
-                >
-                  {cancelled ? "Cancelled" : "Confirmed"}
-                </p>
-              </div>
+          <div
+            key={booking.id}
+            className="flex overflow-hidden rounded-3xl bg-white shadow-md shadow-violet-200/60"
+          >
+            <div
+              className={`flex w-24 shrink-0 items-center justify-center text-4xl ${
+                cancelled ? "bg-slate-300 grayscale" : look.panel
+              }`}
+            >
+              {look.emoji}
             </div>
 
-            {!cancelled && !started && (
-              <button
-                onClick={() => handleCancel(booking.id)}
-                disabled={busyId === booking.id}
-                className="mt-3 rounded border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                {busyId === booking.id ? "Cancelling..." : "Cancel booking"}
-              </button>
-            )}
-            {!cancelled && started && (
-              <p className="mt-3 text-sm text-gray-500">
-                This event has started, so it can't be cancelled.
-              </p>
-            )}
+            <div className="flex-1 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">
+                    {event ? event.name : `Event #${booking.event}`}
+                  </h2>
+                  {event && (
+                    <p className="mt-1 text-sm text-slate-500">
+                      📍 {event.venue} · 🗓️ {formatDate(event.starts_at)}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm text-slate-500">
+                    🎟️ {booking.tickets} ticket(s) · Booked{" "}
+                    {formatDate(booking.booked_at)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-2xl font-extrabold text-violet-600">
+                    ₹{booking.total_price}
+                  </p>
+                  <span
+                    className={
+                      cancelled
+                        ? "mt-1 inline-block rounded-full bg-red-100 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-red-700"
+                        : "mt-1 inline-block rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-700"
+                    }
+                  >
+                    {cancelled ? "Cancelled" : "Confirmed"}
+                  </span>
+                </div>
+              </div>
+
+              {!cancelled && !started && (
+                <button
+                  onClick={() => handleCancel(booking.id)}
+                  disabled={busyId === booking.id}
+                  className="mt-4 rounded-xl border border-red-200 px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                >
+                  {busyId === booking.id ? "Cancelling..." : "Cancel booking"}
+                </button>
+              )}
+              {!cancelled && started && (
+                <p className="mt-4 text-sm text-slate-500">
+                  This event has started, so it can't be cancelled.
+                </p>
+              )}
+            </div>
           </div>
         );
       })}

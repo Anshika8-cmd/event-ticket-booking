@@ -20,6 +20,14 @@ const LOOK = {
   },
 };
 
+const POSTERS = {
+  "SEED-001": "/posters/rock-night.png",
+  "SEED-002": "/posters/tech-summit.avif",
+  "SEED-003": "/posters/city-derby.jpg",
+  "SEED-004": "/posters/hamlet.png",
+  "SEED-005": "/posters/jazz.jpg",
+};
+
 function formatDate(value) {
   return new Date(value).toLocaleString("en-IN", {
     weekday: "short",
@@ -112,6 +120,7 @@ export default function MyBookings() {
         const started = event && new Date(event.starts_at) <= new Date();
         const cancelled = booking.status === "cancelled";
         const look = (event && LOOK[event.category]) || LOOK.concert;
+        const poster = event ? POSTERS[event.code] : null;
 
         return (
           <div
@@ -119,11 +128,23 @@ export default function MyBookings() {
             className="flex overflow-hidden rounded-3xl bg-white shadow-md shadow-violet-200/60"
           >
             <div
-              className={`flex w-24 shrink-0 items-center justify-center text-4xl ${
-                cancelled ? "bg-slate-300 grayscale" : look.panel
+              className={`flex w-28 shrink-0 items-center justify-center overflow-hidden text-4xl ${
+                cancelled ? "bg-slate-300" : look.panel
               }`}
             >
-              {look.emoji}
+              {poster ? (
+                <img
+                  src={poster}
+                  alt={event.name}
+                  className={`h-full w-full object-cover ${
+                    cancelled ? "grayscale" : ""
+                  }`}
+                />
+              ) : (
+                <span className={cancelled ? "grayscale" : ""}>
+                  {look.emoji}
+                </span>
+              )}
             </div>
 
             <div className="flex-1 p-5">

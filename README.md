@@ -109,7 +109,7 @@ Search query parameters: `name`, `venue`, `category`, `date_from`, `date_to` (da
 
 The event posters in `frontend/public/posters/` are used for demonstration only.
 
-[YOUR TURN: list where each image came from, for example "Rock Night poster: generated with ...", "trumpet photo: iStock ...", "curtain stage: ...", "tech illustration: ...", "Derby street photo: ..."]
+
 
 ## My AI Usage
 
